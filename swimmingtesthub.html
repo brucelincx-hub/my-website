@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Swimming Test-hub</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #008080; /* Deep Teal */
+            --primary-color-dark: #006666;
+            --background-color: #f7fafc;
+            --text-primary: #1a202c;
+            --text-secondary: #4a5568;
+            --card-bg: rgba(255, 255, 255, 0.8);
+            --border-color: rgba(0, 0, 0, 0.07);
+            --accent-orange: #dd6b20;
+            --accent-red: #c53030;
+            --accent-green: #2f855a;
+        }
+        html {
+            scroll-behavior: smooth;
+        }
+        body {
+            font-family: 'Inter', 'Noto Sans SC', sans-serif;
+            background-color: var(--background-color);
+            color: var(--text-primary);
+        }
+        #background-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+        }
+        .card {
+            background: var(--card-bg);
+            backdrop-filter: blur(24px) saturate(180%);
+            -webkit-backdrop-filter: blur(24px) saturate(180%);
+            border-radius: 28px;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.05);
+            transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .card:hover {
+            transform: translateY(-6px);
+            box-shadow: 0 15px 50px rgba(0, 0, 0, 0.1);
+        }
+        .segmented-control {
+            display: inline-flex;
+            background-color: rgba(120, 120, 128, 0.12);
+            border-radius: 12px;
+            padding: 4px;
+        }
+        .tab-btn {
+            padding: 10px 28px;
+            font-size: 1rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+            border-radius: 9px;
+            cursor: pointer;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            border: none;
+            background: transparent;
+        }
+        .tab-btn.active {
+            background-color: white;
+            color: var(--text-primary);
+            font-weight: 600;
+            box-shadow: 0 3px 8px 0 rgba(0,0,0,0.12), 0 3px 1px 0 rgba(0,0,0,0.04);
+        }
+        .form-input {
+            background-color: #edf2f7;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 14px 18px;
+            transition: all 0.3s ease;
+            font-size: 1rem;
+            color: var(--text-primary);
+        }
+        .form-input:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 4px rgba(0, 128, 128, 0.2);
+        }
+        .btn-primary {
+            background-color: var(--primary-color);
+            color: white;
+            border-radius: 12px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+            z-index: 1;
+        }
+        .btn-primary:hover {
+            background-color: var(--primary-color-dark);
+            transform: scale(1.03);
+            box-shadow: 0 6px 20px rgba(0, 128, 128, 0.25);
+        }
+        .ripple {
+            position: absolute;
+            border-radius: 50%;
+            background-color: rgba(255, 255, 255, 0.6);
+            transform: scale(0);
+            animation: ripple 0.6s linear;
+        }
+        @keyframes ripple { to { transform: scale(4); opacity: 0; } }
+        .prose-custom { color: var(--text-secondary); line-height: 1.7; }
+        .prose-custom ul, .prose-custom ol { padding-left: 1.5rem; }
+        .prose-custom li { margin-top: 0.75rem; }
+        .prose-custom strong { font-weight: 600; color: var(--text-primary); }
+        .prose-custom .citation { font-size: 0.8rem; color: #718096; display: block; margin-top: 0.5rem; }
+    </style>
+</head>
+<body class="antialiased">
+    <canvas id="background-canvas"></canvas>
+
+    <div class="container mx-auto p-4 md:p-8 max-w-5xl relative z-10">
+        <header class="text-center mb-16">
+            <h1 class="text-4xl md:text-6xl font-extrabold text-gray-900 tracking-tight">Swimming Test-hub</h1>
+            <p class="mt-4 text-lg text-gray-600 max-w-2xl mx-auto">An elite physiological profiling tool for swimmers, based on scientific literature.</p>
+        </header>
+
+        <!-- Tabs -->
+        <div class="flex justify-center mb-12">
+            <div class="segmented-control">
+                <button id="tab-lactate" class="tab-btn active" onclick="switchTab('lactate')">
+                    Lactate Step Test
+                </button>
+                <button id="tab-css" class="tab-btn" onclick="switchTab('css')">
+                    Critical Swim Speed
+                </button>
+            </div>
+        </div>
+
+        <!-- Lactate Test Content -->
+        <div id="content-lactate">
+            <div class="space-y-12">
+                <!-- Introduction -->
+                <div class="card p-8 md:p-10">
+                    <h2 class="text-3xl font-bold mb-6 text-gray-800 tracking-tight">Lactate Step Test Protocol</h2>
+                    <div class="prose max-w-none prose-lg prose-custom">
+                        <p>The Lactate Step Test is a classic endurance assessment method designed to determine an athlete's physiological responses at various exercise intensities, particularly the inflection points of blood lactate concentration. These points are crucial for accurately defining training zones.</p>
+                        <strong>Standardized Test Protocol (e.g., 5-7 x 200m):</strong>
+                        <ol>
+                            <li><strong>Preparation:</strong> Pool, stopwatch, calibrated portable lactate analyzer. Avoid high-intensity training 24 hours prior to the test.</li>
+                            <li><strong>Warm-up:</strong> Perform a 10-15 minute low-intensity aerobic warm-up.</li>
+                            <li><strong>Incremental Loading:</strong> Perform 5-7 sets of 200m swims with 60 seconds rest for blood sampling between sets. The intensity should increase incrementally until exhaustion.
+                                <br><strong>(Recommended)</strong> Use the "Personalized Pace Suggestion" tool below to generate a standard incremental pace plan based on your 200m personal best.
+                            </li>
+                            <li><strong>Active Recovery (Optional):</strong> After the final exhaustive set, perform 10-15 minutes of very low-intensity active recovery. Measure blood lactate before and after to calculate lactate clearance rate.</li>
+                        </ol>
+                        <span class="citation">Protocol adapted from: Olbrecht, J. (2013). *The Science of Winning*.</span>
+                    </div>
+                </div>
+
+                <!-- Pace Suggestion Calculator -->
+                <div class="card p-8 md:p-10">
+                    <h2 class="text-3xl font-bold mb-4 text-gray-800 tracking-tight">Personalized Pace Suggestion</h2>
+                    <p class="text-gray-600 mb-8">Setting incremental loads based on personal bests is a more scientific approach. Enter your recent 200m PB to generate a standard test pacing plan.</p>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">200m Personal Best</label>
+                            <div class="flex space-x-4">
+                                <input type="number" id="pb200m_min" class="form-input w-full" placeholder="min">
+                                <input type="number" id="pb200m_sec" class="form-input w-full" placeholder="sec">
+                            </div>
+                        </div>
+                        <div>
+                            <button onclick="calculatePaceSuggestions(event)" class="btn-primary w-full px-5 py-4 text-lg">
+                                Calculate Paces
+                            </button>
+                        </div>
+                    </div>
+                    <div id="pace-suggestions-results" class="hidden mt-8">
+                        <h3 class="text-xl font-semibold text-gray-800 mb-4">Suggested 200m Test Pacing Plan</h3>
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full">
+                                <thead >
+                                    <tr class="border-b border-gray-200">
+                                        <th class="px-4 py-3 text-left text-sm font-semibold text-gray-500">Step</th>
+                                        <th class="px-4 py-3 text-left text-sm font-semibold text-gray-500">Intensity</th>
+                                        <th class="px-4 py-3 text-left text-sm font-semibold text-gray-500">Target 100m Pace</th>
+                                        <th class="px-4 py-3 text-left text-sm font-semibold text-gray-500">Target 200m Time</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="pace-suggestions-table" class="divide-y divide-gray-100"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Data Input -->
+                <div class="card p-8 md:p-10">
+                    <h2 class="text-3xl font-bold mb-6 text-gray-800 tracking-tight">Analysis Data Input</h2>
+                    <h3 class="text-xl font-semibold text-gray-700 mb-4">1. Incremental Loading Stage</h3>
+                    <div id="lactate-input-rows" class="space-y-4"></div>
+                     <div class="mt-4">
+                        <button onclick="addLactateRow()" class="px-4 py-2 bg-gray-200 text-gray-700 text-sm rounded-lg hover:bg-gray-300 transition-colors">
+                            + Add Row
+                        </button>
+                    </div>
+
+                    <h3 class="text-xl font-semibold text-gray-700 mt-8 mb-4">2. Active Recovery Stage (Optional)</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Peak Lactate (mmol/L)</label>
+                            <input type="number" id="peak-lactate" step="0.1" class="form-input w-full" placeholder="3-5 min post-exhaustion">
+                        </div>
+                         <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Post-Recovery Lactate</label>
+                            <input type="number" id="recovery-lactate" step="0.1" class="form-input w-full" placeholder="After active recovery">
+                        </div>
+                         <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Recovery Duration (min)</label>
+                            <input type="number" id="recovery-duration" class="form-input w-full" placeholder="e.g., 10">
+                        </div>
+                    </div>
+
+                    <div class="mt-10 text-center">
+                        <button onclick="analyzeLactate(event)" class="btn-primary w-full md:w-auto px-12 py-4 text-xl">
+                            Generate Full Report
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Methodology & Results -->
+                <div id="lactate-results-container" class="hidden space-y-12">
+                    <div class="card p-8 md:p-10">
+                        <h2 class="text-3xl font-bold mb-8 text-gray-800 tracking-tight">Analysis Report</h2>
+                        <div id="lactate-error" class="hidden text-red-500 mb-4 p-4 bg-red-100 rounded-lg"></div>
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-10">
+                            <div class="min-h-[350px]">
+                                <canvas id="lactateChart"></canvas>
+                            </div>
+                            <div id="threshold-results" class="space-y-6"></div>
+                        </div>
+                    </div>
+                     <div class="card p-8 md:p-10">
+                        <h2 class="text-3xl font-bold mb-6 text-gray-800 tracking-tight">Methodology & Citations</h2>
+                        <div class="prose max-w-none prose-lg prose-custom text-sm">
+                            <p>This tool's threshold calculations are based on common models in exercise physiology to provide a scientific and practical reference.</p>
+                            <ul>
+                                <li><strong>LT1 (Lactate Threshold 1):</strong> Determined using the "baseline + fixed increment" method, defined as the intensity where blood lactate first exceeds the test's minimum value by 0.4 mmol/L.</li>
+                                <li>
+                                    <strong>MLSS (Maximal Lactate Steady State) / LT2:</strong> Estimated using the more individualized **D-max (maximal distance) method**, which mathematically identifies the most significant inflection point on the lactate-velocity curve, rather than relying on a fixed 4.0 mmol/L value.
+                                    <span class="citation">Reference: Cheng, B., et al. (1992). A new approach for the determination of ventilatory and lactate thresholds. International journal of sports medicine, 13(7), 518-522.</span>
+                                </li>
+                                <li><strong>vVO2max (Velocity at VO2max):</strong> Estimated as the highest swimming velocity achieved during the incremental test.
+                                    <span class="citation">Reference: Billat, V. L., & Koralsztein, J. P. (1996). Significance of the velocity at VO2max and time to exhaustion at this velocity. Sports Medicine, 22(2), 90-108.</span>
+                                </li>
+                                <li><strong>Maximal Lactate Clearance Rate:</strong> Calculated as `(Peak Lactate - Post-Recovery Lactate) / Recovery Duration`.
+                                    <span class="citation">Reference: Donovan, C. M., & Brooks, G. A. (1983). Endurance training affects lactate clearance, not lactate production. American Journal of Physiology-Endocrinology and Metabolism, 244(1), E83-E92.</span>
+                                </li>
+                            </ul>
+                            <p class="font-semibold text-gray-800 mt-6">Disclaimer: All data and recommendations provided by this tool are for training reference only and cannot replace personalized guidance from a professional coach or medical diagnosis.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CSS Test Content -->
+        <div id="content-css" class="hidden">
+             <div class="space-y-12">
+                <div class="card p-8 md:p-10">
+                    <h2 class="text-3xl font-bold mb-6 text-gray-800 tracking-tight">Critical Swim Speed (CSS)</h2>
+                     <div class="prose max-w-none prose-lg prose-custom">
+                        <p><strong>CSS (Critical Swim Speed)</strong> is a simple, non-invasive, and effective method for assessing endurance. It represents the theoretical maximum aerobic cruising speed a swimmer can maintain for a long duration without exhaustion and is widely considered a strong correlate of **MLSS (Maximal Lactate Steady State)**.</p>
+                        <strong>Test Method:</strong>
+                        <p>The test requires only two maximal effort swims, typically 400m and 200m. From these two performances, a mathematical model can isolate the anaerobic contribution to estimate pure aerobic cruising capability.</p>
+                        <strong>Core Formula:</strong>
+                        <p>CSS (m/s) = (D2 - D1) / (T2 - T1), where D is distance (m) and T is time (s).</p>
+                         <span class="citation">Primary methodology from: Wakayoshi, K., et al. (1992). Determination of critical swimming speed. International Journal of Sports Medicine, 13(S 1), S153-S157. And Ginn, E. (1993) for simplification.</span>
+                    </div>
+                </div>
+
+                <div class="card p-8 md:p-10">
+                    <h2 class="text-3xl font-bold mb-6 text-gray-800 tracking-tight">CSS Calculator</h2>
+                    <p class="text-gray-600 mb-8">Enter your 400m and 200m all-out times to calculate your CSS and corresponding training zones.</p>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
+                        <div >
+                            <label class="block text-sm font-medium text-gray-700 mb-2">400m Time</label>
+                            <div class="flex space-x-4">
+                                <input type="number" id="t400m_min" class="form-input w-full" placeholder="min">
+                                <input type="number" id="t400m_sec" class="form-input w-full" placeholder="sec">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">200m Time</label>
+                            <div class="flex space-x-4">
+                                <input type="number" id="t200m_min" class="form-input w-full" placeholder="min">
+                                <input type="number" id="t200m_sec" class="form-input w-full" placeholder="sec">
+                            </div>
+                        </div>
+                        <div>
+                            <button onclick="calculateCSS(event)" class="btn-primary w-full px-5 py-4 text-lg">
+                                Calculate Zones
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="css-results" class="hidden card p-8 md:p-10">
+                    <h2 class="text-3xl font-bold mb-6 text-gray-800 tracking-tight">Your Training Zones</h2>
+                    <div id="css-error" class="hidden text-red-500 mb-4 p-4 bg-red-100 rounded-lg"></div>
+                    <div class="mb-8 text-center">
+                        <p class="text-lg text-gray-600">Critical Swim Speed (CSS) Pace</p>
+                        <p id="css-pace" class="text-6xl font-bold text-[var(--primary-color)] mt-1 tracking-tight"></p>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full">
+                             <thead >
+                                <tr class="border-b border-gray-200">
+                                    <th class="px-6 py-4 text-left text-sm font-semibold text-gray-500">Zone</th>
+                                    <th class="px-6 py-4 text-left text-sm font-semibold text-gray-500">Purpose</th>
+                                    <th class="px-6 py-4 text-left text-sm font-semibold text-gray-500">Your Pace (/100m)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="css-zones-table" class="divide-y divide-gray-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Background Animation ---
+        const canvas = document.getElementById('background-canvas');
+        const ctx = canvas.getContext('2d');
+        let width, height;
+        const circles = [];
+
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        }
+
+        class Circle {
+            constructor() {
+                this.x = Math.random() * width;
+                this.y = Math.random() * height;
+                this.radius = Math.random() * 2.5 + 1;
+                this.dx = (Math.random() - 0.5) * 0.2;
+                this.dy = (Math.random() - 0.5) * 0.2;
+            }
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(0, 128, 128, 0.08)';
+                ctx.fill();
+            }
+            update() {
+                if (this.x > width || this.x < 0) this.dx = -this.dx;
+                if (this.y > height || this.y < 0) this.dy = -this.dy;
+                this.x += this.dx;
+                this.y += this.dy;
+                this.draw();
+            }
+        }
+
+        function init() {
+            resize();
+            for (let i = 0; i < 70; i++) {
+                circles.push(new Circle());
+            }
+            animate();
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, width, height);
+            for (const circle of circles) {
+                circle.update();
+            }
+            requestAnimationFrame(animate);
+        }
+        
+        init();
+        window.addEventListener('resize', resize);
+
+        // --- UI Logic ---
+        let lactateChartInstance = null;
+        let lactateRowCount = 0;
+
+        function createRipple(event) {
+            const button = event.currentTarget;
+            const circle = document.createElement("span");
+            const diameter = Math.max(button.clientWidth, button.clientHeight);
+            const radius = diameter / 2;
+            circle.style.width = circle.style.height = `${diameter}px`;
+            const rect = button.getBoundingClientRect();
+            circle.style.left = `${event.clientX - rect.left - radius}px`;
+            circle.style.top = `${event.clientY - rect.top - radius}px`;
+            circle.classList.add("ripple");
+            const ripple = button.getElementsByClassName("ripple")[0];
+            if (ripple) ripple.remove();
+            button.appendChild(circle);
+        }
+
+        function switchTab(tabName) {
+            document.getElementById('content-lactate').style.display = tabName === 'lactate' ? 'block' : 'none';
+            document.getElementById('content-css').style.display = tabName === 'css' ? 'block' : 'none';
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(`tab-${tabName}`).classList.add('active');
+        }
+
+        function formatTime(totalSeconds) {
+            if (isNaN(totalSeconds) || totalSeconds < 0) return '00:00';
+            const minutes = Math.floor(totalSeconds / 60);
+            const seconds = Math.round(totalSeconds % 60);
+            return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+        }
+
+        function paceToSeconds(min, sec) {
+            return (parseInt(min, 10) || 0) * 60 + (parseInt(sec, 10) || 0);
+        }
+        
+        function paceToSpeed(paceSeconds) { return 100 / paceSeconds; }
+        function speedToPace(speed) { return 100 / speed; }
+
+        function calculatePaceSuggestions(event) {
+            createRipple(event);
+            const minInput = document.getElementById('pb200m_min').value;
+            const secInput = document.getElementById('pb200m_sec').value;
+            const pb200_seconds = paceToSeconds(minInput, secInput);
+            const resultsDiv = document.getElementById('pace-suggestions-results');
+            if (pb200_seconds === 0) {
+                resultsDiv.classList.add('hidden');
+                return;
+            }
+            const pace_100_percent = pb200_seconds / 2;
+            const percentages = [80, 85, 90, 95, 100, 105];
+            const tableBody = document.getElementById('pace-suggestions-table');
+            tableBody.innerHTML = '';
+            percentages.forEach((p, index) => {
+                const target_pace_100m = pace_100_percent / (p / 100);
+                tableBody.innerHTML += `
+                    <tr class="hover:bg-gray-50/50">
+                        <td class="px-4 py-3 text-sm font-medium text-gray-900">${index + 1}</td>
+                        <td class="px-4 py-3 text-sm text-gray-500">${p}%</td>
+                        <td class="px-4 py-3 text-sm text-gray-500 font-mono">${formatTime(target_pace_100m)}</td>
+                        <td class="px-4 py-3 text-sm text-gray-500 font-mono">${formatTime(target_pace_100m * 2)}</td>
+                    </tr>`;
+            });
+            resultsDiv.classList.remove('hidden');
+        }
+
+        function calculateCSS(event) {
+            createRipple(event);
+            const t400_total_sec = paceToSeconds(document.getElementById('t400m_min').value, document.getElementById('t400m_sec').value);
+            const t200_total_sec = paceToSeconds(document.getElementById('t200m_min').value, document.getElementById('t200m_sec').value);
+            const errorDiv = document.getElementById('css-error');
+            const resultsDiv = document.getElementById('css-results');
+            errorDiv.classList.add('hidden');
+            if (t400_total_sec <= t200_total_sec || t200_total_sec === 0) {
+                errorDiv.textContent = 'Input Error: 400m time must be greater than 200m time.';
+                errorDiv.classList.remove('hidden');
+                resultsDiv.classList.add('hidden');
+                return;
+            }
+            const css_pace_per_100m = (t400_total_sec - t200_total_sec) / 2;
+            document.getElementById('css-pace').textContent = formatTime(css_pace_per_100m) + ' / 100m';
+            const zones = [
+                { name: "Zone 1: Recovery/Tech", purpose: "Dynamic recovery, skill improvement", pace: `> ${formatTime(css_pace_per_100m + 12)}` },
+                { name: "Zone 2: Endurance", purpose: "Building aerobic base", pace: `${formatTime(css_pace_per_100m + 7)} - ${formatTime(css_pace_per_100m + 11)}` },
+                { name: "Zone 3: Tempo", purpose: "Improving aerobic cruising speed", pace: `${formatTime(css_pace_per_100m + 2)} - ${formatTime(css_pace_per_100m + 6)}` },
+                { name: "Zone 4: Threshold (CSS)", purpose: "Raising lactate threshold", pace: `${formatTime(css_pace_per_100m - 1)} - ${formatTime(css_pace_per_100m + 1)}` },
+                { name: "Zone 5: Anaerobic", purpose: "Lactate tolerance", pace: `${formatTime(css_pace_per_100m - 5)} - ${formatTime(css_pace_per_100m - 2)}` },
+                { name: "Zone 6: Sprint", purpose: "Max speed development", pace: `< ${formatTime(css_pace_per_100m - 6)}` }
+            ];
+            const tableBody = document.getElementById('css-zones-table');
+            tableBody.innerHTML = '';
+            zones.forEach(zone => {
+                tableBody.innerHTML += `
+                    <tr class="hover:bg-gray-50/50">
+                        <td class="px-6 py-4 text-sm font-medium text-gray-900">${zone.name}</td>
+                        <td class="px-6 py-4 text-sm text-gray-500">${zone.purpose}</td>
+                        <td class="px-6 py-4 text-sm text-gray-500 font-mono">${zone.pace}</td>
+                    </tr>`;
+            });
+            resultsDiv.classList.remove('hidden');
+        }
+
+        function addLactateRow() {
+            lactateRowCount++;
+            const div = document.createElement('div');
+            div.className = 'grid grid-cols-1 md:grid-cols-8 gap-4 items-center';
+            div.id = `lactate-row-${lactateRowCount}`;
+            div.innerHTML = `
+                <div class="flex items-center col-span-1">
+                    <span class="text-gray-500 font-semibold mr-2">${lactateRowCount}.</span>
+                </div>
+                <div class="md:col-span-3 flex space-x-2">
+                    <input type="number" class="form-input w-full" placeholder="min">
+                    <input type="number" class="form-input w-full" placeholder="sec">
+                </div>
+                <div class="md:col-span-3">
+                    <input type="number" step="0.1" class="form-input w-full" placeholder="Lactate (mmol/L)">
+                </div>
+                <div class="md:col-span-1 text-right">
+                    <button onclick="removeLactateRow(${lactateRowCount})" class="text-red-500 hover:text-red-700 p-1 rounded-full text-2xl leading-none">&times;</button>
+                </div>`;
+            document.getElementById('lactate-input-rows').appendChild(div);
+        }
+
+        function removeLactateRow(id) {
+            document.getElementById(`lactate-row-${id}`).remove();
+        }
+
+        function analyzeLactate(event) {
+            createRipple(event);
+            const rows = document.getElementById('lactate-input-rows').children;
+            const data = [];
+            for (let row of rows) {
+                const inputs = row.getElementsByTagName('input');
+                const paceMin = inputs[0].value;
+                const paceSec = inputs[1].value;
+                const lactate = parseFloat(inputs[2].value);
+                if (paceMin && paceSec && !isNaN(lactate)) {
+                    const totalPaceSeconds = paceToSeconds(paceMin, paceSec);
+                    data.push({ pace: totalPaceSeconds / 2, lactate: lactate, speed: paceToSpeed(totalPaceSeconds / 2) });
+                }
+            }
+            const errorDiv = document.getElementById('lactate-error');
+            const resultsContainer = document.getElementById('lactate-results-container');
+            errorDiv.classList.add('hidden');
+            if (data.length < 3) {
+                errorDiv.textContent = 'Please enter at least 3 valid data rows for analysis.';
+                errorDiv.classList.remove('hidden');
+                resultsContainer.classList.add('hidden');
+                return;
+            }
+            data.sort((a, b) => a.speed - b.speed);
+            const peakLactate = parseFloat(document.getElementById('peak-lactate').value);
+            const recoveryLactate = parseFloat(document.getElementById('recovery-lactate').value);
+            const recoveryDuration = parseFloat(document.getElementById('recovery-duration').value);
+            const metrics = calculateMetrics(data, peakLactate, recoveryLactate, recoveryDuration);
+            displayLactateResults(data, metrics);
+            resultsContainer.classList.remove('hidden');
+        }
+
+        function calculateMetrics(data, peakLactate, recoveryLactate, recoveryDuration) {
+            let lt1 = null, mlss = null, vvo2max = null, clearanceRate = null;
+            const interpolate = (x1, y1, x2, y2, targetY) => x1 + (x2 - x1) * (targetY - y1) / (y2 - y1);
+            
+            const baselineLactate = data[0].lactate;
+            for (let i = 1; i < data.length; i++) {
+                if (data[i].lactate > baselineLactate + 0.4 && !lt1) {
+                    const speed = interpolate(data[i-1].speed, data[i-1].lactate, data[i].speed, data[i].lactate, baselineLactate + 0.4);
+                    lt1 = { speed: speed, lactate: baselineLactate + 0.4, pace: speedToPace(speed) };
+                }
+            }
+
+            const startPoint = data[0];
+            const endPoint = data[data.length - 1];
+            let maxDistance = -1;
+            let dmaxPoint = null;
+            for (let i = 1; i < data.length - 1; i++) {
+                const currentPoint = data[i];
+                const A = startPoint.lactate - endPoint.lactate;
+                const B = endPoint.speed - startPoint.speed;
+                const C = startPoint.speed * endPoint.lactate - endPoint.speed * startPoint.lactate;
+                const distance = Math.abs(A * currentPoint.speed + B * currentPoint.lactate + C) / Math.sqrt(A * A + B * B);
+                if (distance > maxDistance) {
+                    maxDistance = distance;
+                    dmaxPoint = currentPoint;
+                }
+            }
+            mlss = dmaxPoint;
+
+            vvo2max = data[data.length - 1];
+
+            if (!isNaN(peakLactate) && !isNaN(recoveryLactate) && !isNaN(recoveryDuration) && recoveryDuration > 0) {
+                clearanceRate = { value: (peakLactate - recoveryLactate) / recoveryDuration };
+            }
+            
+            return { lt1, mlss, vvo2max, clearanceRate };
+        }
+
+        function displayLactateResults(data, metrics) {
+            const thresholdDiv = document.getElementById('threshold-results');
+            thresholdDiv.innerHTML = '';
+            const createThresholdCard = (title, icon, data, description, unit, valueKey, paceKey) => {
+                let valueDisplay = `<p class="text-gray-500 mt-2">Data not available</p>`;
+                if (data) {
+                    if(paceKey && data[paceKey]) {
+                        valueDisplay = `<p class="text-4xl lg:text-5xl font-bold text-[var(--primary-color)] mt-2 tracking-tight">${formatTime(data[paceKey])}<span class="text-2xl font-semibold text-gray-500">/100m</span></p>`;
+                    } else if (valueKey && data[valueKey]) {
+                        valueDisplay = `<p class="text-4xl lg:text-5xl font-bold text-[var(--primary-color)] mt-2 tracking-tight">${data[valueKey].toFixed(2)}<span class="text-2xl font-semibold text-gray-500">${unit}</span></p>`;
+                    }
+                }
+                thresholdDiv.innerHTML += `
+                    <div class="bg-gray-50/80 p-6 rounded-2xl flex items-start space-x-4">
+                        <div class="flex-shrink-0 w-12 h-12 bg-teal-100 rounded-lg flex items-center justify-center">${icon}</div>
+                        <div>
+                            <h3 class="font-semibold text-lg text-gray-800">${title}</h3>
+                            ${valueDisplay}
+                            ${data && data.lactate ? `<p class="text-sm text-gray-600 mt-1">@ ${data.lactate.toFixed(2)} mmol/L</p>` : ''}
+                            <p class="text-gray-500 mt-2 text-sm">${description}</p>
+                        </div>
+                    </div>`;
+            };
+            
+            const iconLT1 = `<svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-teal-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" /></svg>`;
+            const iconMLSS = `<svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-teal-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>`;
+            const iconVO2max = `<svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-teal-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z" /></svg>`;
+            const iconClearance = `<svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-teal-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /></svg>`;
+
+            createThresholdCard('Aerobic Threshold (LT1)', iconLT1, metrics.lt1, 'Ideal for low-intensity aerobic base training (Zone 2).', '/100m', null, 'pace');
+            createThresholdCard('MLSS / Anaerobic Threshold (LT2)', iconMLSS, metrics.mlss, 'The critical point for high-intensity training (Zone 4) to boost race performance.', '/100m', null, 'pace');
+            createThresholdCard('Velocity at VO2max', iconVO2max, metrics.vvo2max, 'Your aerobic system\'s peak power output speed, used for HIIT pacing.', '/100m', null, 'pace');
+            createThresholdCard('Max Lactate Clearance Rate', iconClearance, metrics.clearanceRate, 'Reflects your recovery efficiency. Higher is better.', 'mmol/L/min', 'value', null);
+
+            const ctx = document.getElementById('lactateChart').getContext('2d');
+            if (lactateChartInstance) lactateChartInstance.destroy();
+            const gradient = ctx.createLinearGradient(0, 0, 0, 350);
+            gradient.addColorStop(0, 'rgba(0, 128, 128, 0.4)');
+            gradient.addColorStop(1, 'rgba(0, 128, 128, 0)');
+            
+            Chart.defaults.font.family = "'Inter', sans-serif";
+            const annotations = {};
+            if(metrics.lt1) annotations.lt1Line = { type: 'line', xMin: metrics.lt1.speed, xMax: metrics.lt1.speed, borderColor: 'var(--accent-orange)', borderWidth: 2, borderDash: [6, 6], label: { content: `LT1`, enabled: true, position: 'start', backgroundColor: 'rgba(221, 107, 32, 0.8)' } };
+            if(metrics.mlss) annotations.mlssLine = { type: 'line', xMin: metrics.mlss.speed, xMax: metrics.mlss.speed, borderColor: 'var(--accent-red)', borderWidth: 2, borderDash: [6, 6], label: { content: `MLSS/LT2`, enabled: true, position: 'end', backgroundColor: 'rgba(197, 48, 48, 0.8)' } };
+            if(metrics.vvo2max) annotations.vvo2maxLine = { type: 'line', xMin: metrics.vvo2max.speed, xMax: metrics.vvo2max.speed, borderColor: 'var(--accent-green)', borderWidth: 2, borderDash: [6, 6], label: { content: `vVO2max`, enabled: true, position: 'end', yAdjust: -20, backgroundColor: 'rgba(47, 133, 90, 0.8)' } };
+            lactateChartInstance = new Chart(ctx, {
+                type: 'scatter',
+                data: { datasets: [{ label: 'Lactate Curve', data: data.map(d => ({ x: d.speed, y: d.lactate })), borderColor: 'var(--primary-color)', backgroundColor: 'var(--primary-color)', pointRadius: 5, pointHoverRadius: 7, showLine: true, tension: 0.4, fill: { target: 'origin', above: gradient } }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { title: { display: false }, legend: { display: false }, annotation: { annotations: annotations } }, scales: { x: { title: { display: true, text: 'Velocity (m/s)', font: { size: 14 } }, grid: { color: 'rgba(0,0,0,0.05)' } }, y: { title: { display: true, text: 'Lactate (mmol/L)', font: { size: 14 } }, beginAtZero: true, grid: { color: 'rgba(0,0,0,0.05)' } } } }
+            });
+        }
+
+        window.onload = () => {
+            for(let i=0; i<5; i++) addLactateRow();
+            switchTab('lactate');
+        };
+    </script>
+</body>
+</html>
